@@ -1,0 +1,36 @@
+import pandas as pd
+from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
+
+years = ['2019', '2020', '2021']
+colors = ['yellow', 'green']    
+months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
+
+# database url
+DB_URL = "postgresql+psycopg2://myuser:12345@localhost:5432/nytaxi"
+
+# Create DB engine once (reuse connection)
+engine = create_engine(DB_URL)
+
+for year in years:
+    for color in colors:
+        for month in months:
+            url = f"https://github.com/DataTalksClub/nyc-tlc-data/releases/download/{color}/{color}_tripdata_{year}-{month}.csv.gz"
+            print(f"Processing: {url}")
+
+            try:
+                # Read compressed CSV from GitHub
+                df = pd.read_csv(url, compression="gzip")
+
+                # Upload to Postgres
+                table_name = f"{color}_trips_{year}"  # separate by year & color
+                df.to_sql(table_name, engine, if_exists="append", index=False)
+
+                print(f"✅ Uploaded {len(df)} rows to table: {table_name}")
+
+            except pd.errors.EmptyDataError:
+                print(f"⚠️ No data found in {url}, skipping.")
+            except SQLAlchemyError as e:
+                print(f"❌ Database error while uploading {url}: {e}")
+            except Exception as e:
+                print(f"❌ Failed processing {url}: {e}")
